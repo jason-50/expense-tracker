@@ -14,30 +14,6 @@ app.use(
 
 app.use(express.json());
 
-app.post("/categories", async (req, res) => {
-  try {
-    const category = req.body ?? {};
-    if (typeof category.name !== "string" || category.name.trim() === "") {
-      return res.status(400).send("Error!, check the name");
-    }
-    const result = await pool.query(
-      "INSERT INTO categories (name) VALUES ($1) RETURNING *",
-      [category.name.trim()],
-    );
-    res.status(201).json(result.rows[0]);
-  } catch (err) {
-    console.error(err);
-    if (err.code === "23505") {
-      return res.status(409).json({
-        error: "Category already exists",
-      });
-    }
-    res.status(500).json({
-      error: "Server Error",
-    });
-  }
-});
-
 function validateExpense(body) {
   if (typeof body.name !== "string" || body.name.trim() === "") {
     return "Error!, check the name";
@@ -61,18 +37,42 @@ function validateExpense(body) {
 }
 
 const dbErrors = {
-  "22008": "Date is out of range",
-  "22003": "Amount is too large",
+  22008: "Date is out of range",
+  22003: "Amount is too large",
   "22P02": "One of the values is in the wrong format",
-  "23503": "That category does not exist. Choose another one",
+  23503: "That category does not exist. Choose another one",
 };
 
-function sendDbError(err, req, res) {
+function sendDbError(err, res) {
   console.error(err);
   const message = dbErrors[err.code];
   if (message) return res.status(400).json({ error: message });
   res.status(500).json({ error: "Server Error" });
 }
+
+app.post("/categories", async (req, res) => {
+  try {
+    const category = req.body ?? {};
+    if (typeof category.name !== "string" || category.name.trim() === "") {
+      return res.status(400).json({ error: "Name is required" });
+    }
+    const result = await pool.query(
+      "INSERT INTO categories (name) VALUES ($1) RETURNING *",
+      [category.name.trim()],
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    if (err.code === "23505") {
+      return res.status(409).json({
+        error: "Category already exists",
+      });
+    }
+    res.status(500).json({
+      error: "Server Error",
+    });
+  }
+});
 
 app.post("/expenses", async (req, res) => {
   try {
@@ -94,7 +94,7 @@ app.post("/expenses", async (req, res) => {
     );
     res.status(201).json(inserted.rows[0]);
   } catch (err) {
-    sendDbError(err, req, res);
+    sendDbError(err,res);
   }
 });
 
@@ -151,7 +151,7 @@ app.put("/expenses/:id", async (req, res) => {
     }
     res.json(updated.rows[0]);
   } catch (err) {
-    sendDbError(err, req, res);
+    sendDbError(err,res);
   }
 });
 
@@ -174,7 +174,7 @@ app.delete("/expenses/:id", async (req, res, next) => {
 });
 
 app.use((req, res) => {
-  res.status(404).send("Not Found");
+  res.status(404).json({ error: "Not found" });
 });
 
 app.use((err, req, res, next) => {

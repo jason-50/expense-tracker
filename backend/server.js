@@ -36,47 +36,44 @@ app.post("/categories" , async (req, res) => {
     }  
 })
 
+function validateExpense(body) {
+     if (typeof body.name !== "string" || body.name.trim() === '') {
+            return "Error!, check the name";
+        }
+        if (!Number.isFinite(body.amount) || body.amount <= 0) {
+            return "Amount must be a number greater than 0";
+        }
+        if (Math.round(body.amount * 100) / 100 !== body.amount) {
+            return "Amount can have at most 2 decimal places";
+        }
+        if (typeof body.date !== "string" || !dateRegex.test(body.date)) {
+            return "Error!, check the date";
+        }
+        if (typeof body.category_id !== "string" || !uuidRegex.test(body.category_id)) {
+            return "Error!, check the category_id";
+        }
+        return null;
+}
+
 app.post("/expenses", async (req, res) => {
     try {
         const expense = req.body ?? {};
-
-        if (typeof expense.name !== "string" || expense.name.trim() === '') {
-            return res.status(400).json({ error: "Error!, check the name" });
-        }
-        if (!Number.isFinite(expense.amount) || expense.amount <= 0) {
-            return res.status(400).json({ error: "Amount must be a number greater than 0" });
-        }
-        if (Math.round(expense.amount * 100) / 100 !== expense.amount) {
-            return res.status(400).json({ error: "Amount can have at most 2 decimal places" });
-        }
-        if (typeof expense.date !== "string" || !dateRegex.test(expense.date)) {
-            return res.status(400).json({ error: "Error!, check the date" });
-        }
-        if (typeof expense.category_id !== "string" || !uuidRegex.test(expense.category_id)) {
-            return res.status(400).json({ error: "Error!, check the category_id" });
-        }
-
+        const problem = validateExpense(req.body ?? {})
+        if (problem) return res.status(400).json({ error: problem })
         const inserted = await pool.query(
-            `INSERT INTO expenses (name, amount, date, category_id)
+            `WITH inserted AS (
+             INSERT INTO expenses (name, amount, date, category_id)
              VALUES ($1, $2, $3, $4)
-             RETURNING expense_id`,
+             RETURNING *
+            )
+            SELECT inserted.expense_id, inserted.name, inserted.amount,
+            TO_CHAR(inserted.date, 'YYYY-MM-DD') AS date,
+            inserted.category_id, categories.name AS category_name
+            FROM inserted
+            JOIN categories ON categories.category_id = inserted.category_id`,
             [expense.name.trim(), expense.amount, expense.date, expense.category_id]
-        );
-
-        const full = await pool.query(
-            `SELECT expenses.expense_id,
-                    expenses.name,
-                    expenses.amount,
-                    TO_CHAR(expenses.date, 'YYYY-MM-DD') AS date,
-                    expenses.category_id,
-                    categories.name AS category_name
-             FROM expenses
-             JOIN categories ON categories.category_id = expenses.category_id
-             WHERE expenses.expense_id = $1`,
-            [inserted.rows[0].expense_id]
-        );
-
-        res.status(201).json(full.rows[0]);
+            );
+        res.status(201).json(inserted.rows[0]);
     }
     catch (err) {
         console.error(err);
@@ -107,6 +104,25 @@ app.get("/expenses", async (req, res) => {
         ORDER BY expenses.date DESC
     `);
     res.status(200).json(result.rows);
+});
+
+app.delete("/expenses/:id", async (req, res, next) => {
+    if(!uuidRegex.test(req.params.id)) {
+       return res.status(400).json({ error: "Invalid id"})
+    }
+    try {
+        const result = await pool.query(
+            "DELETE FROM expenses WHERE expense_id = $1 RETURNING *",
+            [req.params.id]
+        );
+        if(result.rowCount === 0){
+          return res.status(404).json({error: "Expense not found"})
+        }
+        res.sendStatus(204)
+    }
+    catch(err) {
+        next(err)
+    }   
 });
 
 app.use((req, res) => {

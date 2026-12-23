@@ -37,10 +37,10 @@ function validateExpense(body) {
 }
 
 const dbErrors = {
-  22008: "Date is out of range",
-  22003: "Amount is too large",
+  "22008": "Date is out of range",
+  "22003": "Amount is too large",
   "22P02": "One of the values is in the wrong format",
-  23503: "That category does not exist. Choose another one",
+  "23503": "That category does not exist. Choose another one"
 };
 
 function sendDbError(err, res) {
@@ -94,7 +94,7 @@ app.post("/expenses", async (req, res) => {
     );
     res.status(201).json(inserted.rows[0]);
   } catch (err) {
-    sendDbError(err,res);
+    sendDbError(err, res);
   }
 });
 
@@ -116,6 +116,23 @@ app.get("/expenses", async (req, res) => {
         ORDER BY expenses.date DESC
     `);
   res.status(200).json(result.rows);
+});
+
+app.get("/expenses/summary", async (req, res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT categories.category_id, categories.name AS category_name,
+             COUNT(expenses.expense_id)::int AS expense_count,
+             COALESCE(SUM(expenses.amount), 0.00) AS total
+      FROM categories
+      LEFT JOIN expenses ON expenses.category_id = categories.category_id
+      GROUP BY categories.category_id, categories.name
+      ORDER BY total DESC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.put("/expenses/:id", async (req, res) => {
@@ -151,7 +168,7 @@ app.put("/expenses/:id", async (req, res) => {
     }
     res.json(updated.rows[0]);
   } catch (err) {
-    sendDbError(err,res);
+    sendDbError(err, res);
   }
 });
 

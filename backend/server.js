@@ -40,8 +40,17 @@ const dbErrors = {
   "22008": "Date is out of range",
   "22003": "Amount is too large",
   "22P02": "One of the values is in the wrong format",
-  "23503": "That category does not exist. Choose another one"
+  "23503": "That category does not exist. Choose another one",
 };
+
+
+const columns = {
+  date: "expenses.date",
+  amount: "expenses.amount",
+  name: "expenses.name",
+};
+
+const orders = ["asc", "desc"];
 
 function sendDbError(err, res) {
   console.error(err);
@@ -104,6 +113,13 @@ app.get("/categories", async (req, res) => {
 });
 
 app.get("/expenses", async (req, res) => {
+  const sort = req.query.sort ?? "date";
+  const order = req.query.order ?? "desc";
+
+  if (!Object.hasOwn(columns, sort) || !orders.includes(order)) {
+    return res.status(400).json({ error: "Invalid sort or order" });
+  }
+
   const result = await pool.query(`
         SELECT expenses.expense_id,
                expenses.name,
@@ -113,7 +129,7 @@ app.get("/expenses", async (req, res) => {
                categories.name AS category_name
         FROM expenses
         JOIN categories ON categories.category_id = expenses.category_id
-        ORDER BY expenses.date DESC
+        ORDER BY ${columns[sort]} ${order}, expenses.expense_id
     `);
   res.status(200).json(result.rows);
 });

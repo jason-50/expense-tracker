@@ -1,7 +1,8 @@
-import express from "express";
+import express, { type Response } from "express";
 import cors from "cors";
 const app = express();
 import pool from "./db";
+import { DatabaseError } from "pg";
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,7 +37,7 @@ function validateExpense(body: Record<string, unknown>) {
   return null;
 }
 
-const dbErrors = {
+const dbErrors: Record<string, unknown> = {
   "22008": "Date is out of range",
   "22003": "Amount is too large",
   "22P02": "One of the values is in the wrong format",
@@ -52,10 +53,12 @@ const columns = {
 
 const orders = ["asc", "desc"];
 
-function sendDbError(err, res) {
+function sendDbError(err: unknown, res: Response) {
   console.error(err);
+  if(err instanceof DatabaseError && err.code) {
   const message = dbErrors[err.code];
   if (message) return res.status(400).json({ error: message });
+}
   res.status(500).json({ error: "Server Error" });
 }
 

@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 const app = express();
-const pool = require("./db");
+import pool from "./db";
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,11 +14,11 @@ app.use(
 
 app.use(express.json());
 
-function validateExpense(body) {
+function validateExpense(body: Record<string, unknown>) {
   if (typeof body.name !== "string" || body.name.trim() === "") {
     return "Error!, check the name";
   }
-  if (!Number.isFinite(body.amount) || body.amount <= 0) {
+  if (typeof body.amount !== "number" || !Number.isFinite(body.amount) || body.amount <= 0) {
     return "Amount must be a number greater than 0";
   }
   if (Math.round(body.amount * 100) / 100 !== body.amount) {

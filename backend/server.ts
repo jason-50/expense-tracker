@@ -37,7 +37,7 @@ function validateExpense(body: Record<string, unknown>) {
   return null;
 }
 
-const dbErrors: Record<string, unknown> = {
+const dbErrors: Record<string, string> = {
   "22008": "Date is out of range",
   "22003": "Amount is too large",
   "22P02": "One of the values is in the wrong format",
@@ -75,10 +75,12 @@ app.post("/categories", async (req, res) => {
     res.status(201).json(result.rows[0]);
   } catch (err) {
     console.error(err);
+    if(err instanceof DatabaseError) {
     if (err.code === "23505") {
       return res.status(409).json({
         error: "Category already exists",
       });
+    }
     }
     res.status(500).json({
       error: "Server Error",

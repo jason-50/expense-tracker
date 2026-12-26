@@ -45,7 +45,7 @@ const dbErrors: Record<string, string> = {
 };
 
 
-const columns = {
+const columns: Record<string, string> = {
   date: "expenses.date",
   amount: "expenses.amount",
   name: "expenses.name",
@@ -121,7 +121,7 @@ app.get("/expenses", async (req, res) => {
   const sort = req.query.sort ?? "date";
   const order = req.query.order ?? "desc";
 
-  if (!Object.hasOwn(columns, sort) || !orders.includes(order)) {
+  if (typeof sort !== "string" || !Object.hasOwn(columns, sort) || typeof order !== "string" || !orders.includes(order)) {
     return res.status(400).json({ error: "Invalid sort or order" });
   }
 

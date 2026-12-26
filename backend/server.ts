@@ -1,4 +1,4 @@
-import express, { type Response } from "express";
+import express, { type Response, type NextFunction, type Request } from "express";
 import cors from "cors";
 const app = express();
 import pool from "./db";
@@ -215,8 +215,8 @@ app.use((req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
-app.use((err, req, res, next) => {
-  if (err.type === "entity.parse.failed") {
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof SyntaxError && "type" in err && err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Body is not valid JSON" });
   }
   console.log(err);

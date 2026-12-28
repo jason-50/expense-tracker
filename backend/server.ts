@@ -7,6 +7,7 @@ const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
+
 app.use(
   cors({
     origin: "http://localhost:5173",
@@ -16,6 +17,7 @@ app.use(
 app.use(express.json());
 
 function validateExpense(body: Record<string, unknown>) {
+  const today = new Date().toISOString().slice(0, 10);
   if (typeof body.name !== "string" || body.name.trim() === "") {
     return "Error!, check the name";
   }
@@ -27,6 +29,9 @@ function validateExpense(body: Record<string, unknown>) {
   }
   if (typeof body.date !== "string" || !dateRegex.test(body.date)) {
     return "Error!, check the date";
+  }
+  if (body.date > today) {
+    return "Date cannot be in the future"
   }
   if (
     typeof body.category_id !== "string" ||

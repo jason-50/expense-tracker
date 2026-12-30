@@ -90,6 +90,25 @@ function App() {
     }
   }
 
+async function handleDelete(id: string) {
+  setFormError("");
+  try {
+    const res = await fetch(`${API_URL}/expenses/${id}`, {
+      method: "DELETE",
+    });
+
+    if (!res.ok) {
+      const data = await res.json();
+      setFormError(data.error);
+      return;
+    }
+
+    setExpenses((prev) => prev.filter((n) => n.expense_id !== id));
+  } catch {
+    setFormError("Cannot Reach Server");
+  }
+}
+
   return (
     <>
       <h1 className="text-3xl font-bold text-blue-600">Expense Tracker</h1>
@@ -101,6 +120,7 @@ function App() {
           {expenses.map((expense) => (
             <li key={expense.expense_id}>
               Name: {expense.name} Category: {expense.category_name} Amount: {expense.amount} Date: {expense.date}
+              <button className="border rounded px-2 py-1" onClick={() => handleDelete(expense.expense_id)}>X</button>
             </li>
           ))}
         </ul>

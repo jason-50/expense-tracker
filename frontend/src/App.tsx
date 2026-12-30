@@ -34,7 +34,7 @@ function App() {
     load();
   }, []);
 
-   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setFormError("");
 
@@ -50,7 +50,7 @@ function App() {
       setFormError("Date is empty");
       return;
     }
-    if(date > today) {
+    if (date > today) {
       setFormError("Pick a valid date");
       return;
     }
@@ -59,88 +59,212 @@ function App() {
       return;
     }
 
-    console.log({ name, amount: Number(amount), date, categoryId });
-
     const expenseLoad = {
       name: name.trim(),
       amount: Number(amount.trim()),
       date: date.trim(),
-      category_id: categoryId.trim()
-    }
-    
+      category_id: categoryId.trim(),
+    };
+
     try {
-    const res = await fetch(`${API_URL}/expenses`, {
-      method: "POST",
-      headers: {"Content-type": "application/json"},
-      body: JSON.stringify(expenseLoad),
-    })
-     const data = await res.json()
-     if(!res.ok) {
-        setFormError(data.error)
-        return
-     }
-    setExpenses((prev) => [data, ...prev])
-    setAmount('')
-    setCategoryId('')
-    setDate('')
-    setName('')
-    }
-    catch {
-      setFormError("Server Error")
-    }
-  }
-
-async function handleDelete(id: string) {
-  setFormError("");
-  try {
-    const res = await fetch(`${API_URL}/expenses/${id}`, {
-      method: "DELETE",
-    });
-
-    if (!res.ok) {
+      const res = await fetch(`${API_URL}/expenses`, {
+        method: "POST",
+        headers: { "Content-type": "application/json" },
+        body: JSON.stringify(expenseLoad),
+      });
       const data = await res.json();
-      setFormError(data.error);
-      return;
+      if (!res.ok) {
+        setFormError(data.error);
+        return;
+      }
+      setExpenses((prev) => [data, ...prev]);
+      setAmount("");
+      setCategoryId("");
+      setDate("");
+      setName("");
+    } catch {
+      setFormError("Cannot Reach Server");
     }
-
-    setExpenses((prev) => prev.filter((n) => n.expense_id !== id));
-  } catch {
-    setFormError("Cannot Reach Server");
   }
-}
+
+  async function handleDelete(id: string) {
+    setFormError("");
+    try {
+      const res = await fetch(`${API_URL}/expenses/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        setFormError(data.error);
+        return;
+      }
+
+      setExpenses((prev) => prev.filter((n) => n.expense_id !== id));
+    } catch {
+      setFormError("Cannot Reach Server");
+    }
+  }
 
   return (
     <>
-      <h1 className="text-3xl font-bold text-blue-600">Expense Tracker</h1>
-      {loading && <p>...loading</p>}
-      {error && <p>{error}</p>}
-      {!loading && !error && expenses.length === 0 && <p>No Expenses Yet</p>}
-      {!loading && !error && (
-        <ul>
-          {expenses.map((expense) => (
-            <li key={expense.expense_id}>
-              Name: {expense.name} Category: {expense.category_name} Amount: {expense.amount} Date: {expense.date}
-              <button className="border rounded px-2 py-1" onClick={() => handleDelete(expense.expense_id)}>X</button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <header className="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-3">
+        <div className="flex items-center gap-2">
+          <span className="text-base font-semibold text-gray-900">
+            Expense Tracker
+          </span>
+        </div>
 
-      <form onSubmit={handleSubmit}>
-        <input value={name} onChange={(e) => setName(e.target.value)} className="border rounded px-2 py-1"/>
-        <input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="border rounded px-2 py-1"/>
-        <input max={today} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="border rounded px-2 py-1"/>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-          <option value="">Select Expense Category</option>
-          {categories.map((category) => (
-            <option key={category.category_id} value={category.category_id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-        <button className="border rounded px-2 py-1">Add</button>
-        {formError && <p>{formError}</p>}
-      </form>
+        <div className="flex items-center gap-3">
+          <button className="rounded bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-800">
+            Add Expense
+          </button>
+          <button className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Add Category
+          </button>
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700">
+            P
+          </div>
+        </div>
+      </header>
+      <main className="grid grid-cols-12 gap-4 p-2 bg-white text-black items-start">
+        <div className="grid grid-cols-4 col-span-12 gap-2">
+          <div className="border p-6">Stat 1</div>
+          <div className="border p-6">Stat 2</div>
+          <div className="border p-6">Stat 3</div>
+          <div className="border p-6">Stat 4</div>
+        </div>
+        <div className="col-span-8 border p-4">
+          <h2 className="p-3 font-medium text-gray-800">Expense History</h2>
+          {loading && <p>...loading</p>}
+          {error && <p>{error}</p>}
+          {!loading && !error && expenses.length === 0 && (
+            <p>No Expenses Yet</p>
+          )}
+          {!loading && !error && (
+            <div className="overflow-x-auto rounded-lg border border-gray-200">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-medium">
+                  <tr>
+                    <th className="p-3">Date</th>
+                    <th className="p-3">Name</th>
+                    <th className="p-3">Category</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {expenses.map((expense) => (
+                    <tr key={expense.expense_id} className="hover:bg-gray-50">
+                      <td className="p-3 text-gray-500">{expense.date}</td>
+                      <td className="p-3 font-medium text-gray-800">
+                        {expense.name}
+                      </td>
+                      <td className="p-3">
+                        <span className="inline-block bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-xs">
+                          {expense.category_name}
+                        </span>
+                      </td>
+                      <td className="p-3 font-semibold text-gray-800">
+                        ${Number(expense.amount).toFixed(2)}
+                      </td>
+                      <td className="p-3 text-right">
+                        <button
+                          onClick={() => handleDelete(expense.expense_id)}
+                          className="text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 text-xs transition"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        <div className="col-span-4 flex flex-col gap-4">
+          <div className="border p-4">Summary</div>
+          <div className="p-4">
+            <h2 className="p-2 font-medium text-gray-800">Quick Add Expense</h2>
+            <form
+              onSubmit={handleSubmit}
+              className="grid grid-cols-2 items-end gap-3 rounded-lg border border-gray-200 bg-white p-4"
+            >
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-gray-600">
+                  Name
+                </label>
+                <input
+                  placeholder="Expense name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-gray-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-gray-600">
+                  Amount
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-gray-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-gray-600">
+                  Date
+                </label>
+                <input
+                  max={today}
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-gray-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-gray-600">
+                  Category
+                </label>
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-gray-500 focus:outline-none"
+                >
+                  <option value="">Select Expense Category</option>
+                  {categories.map((category) => (
+                    <option
+                      key={category.category_id}
+                      value={category.category_id}
+                    >
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="col-span-2 rounded bg-gray-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-gray-800"
+              >
+                Add
+              </button>
+
+              {formError && (
+                <p className="col-span-2 text-sm text-red-600">{formError}</p>
+              )}
+            </form>
+          </div>
+        </div>
+      </main>
     </>
   );
 }

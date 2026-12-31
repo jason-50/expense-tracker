@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Expense, Category } from "./type";
+import type { Expense, Category, SummaryRow } from "./type";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -14,6 +14,17 @@ function App() {
   const [categoryId, setCategoryId] = useState("");
   const [formError, setFormError] = useState("");
   const today = new Date().toISOString().slice(0, 10);
+  const [summary, setSummary] = useState<SummaryRow[]>([]);
+
+  async function loadSummary() {
+    try {
+      const res = await fetch(`${API_URL}/expenses/summary`);
+      if (!res.ok) return;
+      setSummary(await res.json());
+    } catch {
+      setFormError("Could not load summary");
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -32,6 +43,7 @@ function App() {
       }
     }
     load();
+    loadSummary();
   }, []);
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -78,6 +90,7 @@ function App() {
         return;
       }
       setExpenses((prev) => [data, ...prev]);
+      loadSummary();
       setAmount("");
       setCategoryId("");
       setDate("");
@@ -101,6 +114,7 @@ function App() {
       }
 
       setExpenses((prev) => prev.filter((n) => n.expense_id !== id));
+      loadSummary();
     } catch {
       setFormError("Cannot Reach Server");
     }
@@ -134,7 +148,7 @@ function App() {
           <div className="border p-6">Stat 3</div>
           <div className="border p-6">Stat 4</div>
         </div>
-        <div className="col-span-8 border p-4">
+        <div className="col-span-8 rounded-lg border border-gray-200 bg-white p-4">
           <h2 className="p-3 font-medium text-gray-800">Expense History</h2>
           {loading && <p>...loading</p>}
           {error && <p>{error}</p>}
@@ -184,8 +198,35 @@ function App() {
           )}
         </div>
         <div className="col-span-4 flex flex-col gap-4">
-          <div className="border p-4">Summary</div>
-          <div className="p-4">
+          <div className="rounded-lg border border-gray-200 bg-white p-4">
+            <h2 className="mb-3 font-medium text-gray-800">Category Summary</h2>
+            {loading && <p className="text-sm text-gray-500">...loading</p>}
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            {!loading && !error && summary.length === 0 && (
+              <p className="text-sm text-gray-500">No Summary</p>
+            )}
+            <div className="divide-y divide-gray-100">
+              {summary.map((s) => (
+                <div
+                  key={s.category_id}
+                  className="flex items-center justify-between py-2.5 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-gray-800">
+                      {s.category_name}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {s.expense_count} {s.expense_count <= 1 ? "item" : "items"}
+                    </p>
+                  </div>
+                  <p className="font-semibold text-gray-900">
+                    ${Number(s.total).toFixed(2)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-lg border border-gray-200 bg-white p-4">
             <h2 className="p-2 font-medium text-gray-800">Quick Add Expense</h2>
             <form
               onSubmit={handleSubmit}

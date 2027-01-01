@@ -119,6 +119,11 @@ function App() {
       setFormError("Cannot Reach Server");
     }
   }
+  const total = summary.reduce((sum, s) => sum + Number(s.total), 0);
+  const transactions = summary.reduce((sum, s) => sum + s.expense_count, 0);
+  const totalCategories = summary.filter((s) => s.expense_count > 0).length;
+  const sorted = [...summary].sort((a, b) => Number(b.total) - Number(a.total));
+  const topCategory = sorted[0];
 
   return (
     <>
@@ -142,11 +147,32 @@ function App() {
         </div>
       </header>
       <main className="grid grid-cols-12 gap-4 p-2 bg-white text-black items-start">
-        <div className="grid grid-cols-4 col-span-12 gap-2">
-          <div className="border p-6">Stat 1</div>
-          <div className="border p-6">Stat 2</div>
-          <div className="border p-6">Stat 3</div>
-          <div className="border p-6">Stat 4</div>
+        <div className="col-span-12 grid grid-cols-4 gap-3">
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <p className="text-sm text-gray-500">Total Expenses</p>
+            <p className="mt-1 text-2xl font-semibold text-gray-900">
+              ${total.toFixed(2)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <p className="text-sm text-gray-500">Transactions</p>
+            <p className="mt-1 text-2xl font-semibold text-gray-900">
+              {transactions}
+            </p>
+          </div>
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <p className="text-sm text-gray-500">Categories</p>
+            <p className="mt-1 text-2xl font-semibold text-gray-900">
+              {totalCategories} active{" "}
+              {totalCategories <= 1 ? "category" : "categories"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-gray-200 bg-white p-6">
+            <p className="text-sm text-gray-500">Top Category</p>
+            <p className="mt-1 text-2xl font-semibold text-gray-900">
+              {topCategory ? topCategory.category_name : "—"}
+            </p>
+          </div>
         </div>
         <div className="col-span-8 rounded-lg border border-gray-200 bg-white p-4">
           <h2 className="p-3 font-medium text-gray-800">Expense History</h2>
@@ -216,7 +242,8 @@ function App() {
                       {s.category_name}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {s.expense_count} {s.expense_count <= 1 ? "item" : "items"}
+                      {s.expense_count}{" "}
+                      {s.expense_count <= 1 ? "item" : "items"}
                     </p>
                   </div>
                   <p className="font-semibold text-gray-900">

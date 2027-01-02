@@ -15,6 +15,11 @@ function App() {
   const [formError, setFormError] = useState("");
   const today = new Date().toISOString().slice(0, 10);
   const [summary, setSummary] = useState<SummaryRow[]>([]);
+  const [editingId, setEditingId] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editCategoryId, setEditCategoryId] = useState("");
 
   async function loadSummary() {
     try {
@@ -25,7 +30,6 @@ function App() {
       setFormError("Could not load summary");
     }
   }
-
   useEffect(() => {
     async function load() {
       try {
@@ -36,6 +40,7 @@ function App() {
         }
         setExpenses(await res.json());
         setCategories(await catRes.json());
+        await loadSummary();
       } catch {
         setError("Error Loading Data");
       } finally {
@@ -43,7 +48,6 @@ function App() {
       }
     }
     load();
-    loadSummary();
   }, []);
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -119,6 +123,45 @@ function App() {
       setFormError("Cannot Reach Server");
     }
   }
+
+  function startEdit(expense: Expense) {
+    setEditingId(expense.expense_id);
+    setEditName(expense.name);
+    setEditAmount(expense.amount);
+    setEditDate(expense.date);
+    setEditCategoryId(expense.category_id);
+  }
+
+  async function updateExpense(id: string) {
+    setFormError("");
+    const updatedExpenseLoad = {
+      name: editName.trim(),
+      amount: Number(editAmount),
+      date: editDate,
+      category_id: editCategoryId,
+    };
+
+    try {
+      const res = await fetch(`${API_URL}/expenses/${id}`, {
+        method: "PUT",
+        headers: { "Content-type": "application/json" },
+        body: JSON.stringify(updatedExpenseLoad),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setFormError(data.error);
+        return;
+      }
+
+      setExpenses((prev) => prev.map((n) => (n.expense_id === id ? data : n)));
+      setEditingId("");
+      loadSummary();
+    } catch {
+      setFormError("Cannot Reach Server");
+    }
+  }
+
   const total = summary.reduce((sum, s) => sum + Number(s.total), 0);
   const transactions = summary.reduce((sum, s) => sum + s.expense_count, 0);
   const totalCategories = summary.filter((s) => s.expense_count > 0).length;
@@ -126,7 +169,7 @@ function App() {
   const topCategory = sorted[0];
 
   return (
-    <>
+    <div className="min-h-screen bg-gray-50 text-gray-900">
       <header className="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-3">
         <div className="flex items-center gap-2">
           <span className="text-base font-semibold text-gray-900">
@@ -146,45 +189,47 @@ function App() {
           </div>
         </div>
       </header>
-      <main className="grid grid-cols-12 gap-4 p-2 bg-white text-black items-start">
-        <div className="col-span-12 grid grid-cols-4 gap-3">
-          <div className="rounded-lg border border-gray-200 bg-white p-6">
+
+      <main className="mx-auto grid max-w-7xl grid-cols-12 items-start gap-4 p-6">
+        <div className="col-span-12 grid grid-cols-4 gap-4">
+          <div className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm text-gray-500">Total Expenses</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
               ${total.toFixed(2)}
             </p>
           </div>
-          <div className="rounded-lg border border-gray-200 bg-white p-6">
+          <div className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm text-gray-500">Transactions</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
               {transactions}
             </p>
           </div>
-          <div className="rounded-lg border border-gray-200 bg-white p-6">
+          <div className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm text-gray-500">Categories</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
               {totalCategories} active{" "}
               {totalCategories <= 1 ? "category" : "categories"}
             </p>
           </div>
-          <div className="rounded-lg border border-gray-200 bg-white p-6">
+          <div className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm text-gray-500">Top Category</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
               {topCategory ? topCategory.category_name : "—"}
             </p>
           </div>
         </div>
+
         <div className="col-span-8 rounded-lg border border-gray-200 bg-white p-4">
-          <h2 className="p-3 font-medium text-gray-800">Expense History</h2>
-          {loading && <p>...loading</p>}
-          {error && <p>{error}</p>}
+          <h2 className="mb-3 font-medium text-gray-800">Expense History</h2>
+          {loading && <p className="text-sm text-gray-500">...loading</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           {!loading && !error && expenses.length === 0 && (
-            <p>No Expenses Yet</p>
+            <p className="text-sm text-gray-500">No Expenses Yet</p>
           )}
           {!loading && !error && (
             <div className="overflow-x-auto rounded-lg border border-gray-200">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-medium">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="border-b border-gray-200 bg-gray-50 font-medium text-gray-600">
                   <tr>
                     <th className="p-3">Date</th>
                     <th className="p-3">Name</th>
@@ -193,28 +238,92 @@ function App() {
                     <th className="p-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody id="tableBody" className="divide-y divide-gray-100">
                   {expenses.map((expense) => (
                     <tr key={expense.expense_id} className="hover:bg-gray-50">
-                      <td className="p-3 text-gray-500">{expense.date}</td>
+                      <td className="p-3 text-gray-500">
+                        {editingId === expense.expense_id ? (
+                          <input
+                            type="date"
+                            value={editDate}
+                            onChange={(e) => setEditDate(e.target.value)}
+                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:border-gray-500 focus:outline-none"
+                          />
+                        ) : (
+                          expense.date
+                        )}
+                      </td>
                       <td className="p-3 font-medium text-gray-800">
-                        {expense.name}
+                        {editingId === expense.expense_id ? (
+                          <input
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:border-gray-500 focus:outline-none"
+                          />
+                        ) : (
+                          expense.name
+                        )}
                       </td>
                       <td className="p-3">
-                        <span className="inline-block bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-xs">
-                          {expense.category_name}
-                        </span>
+                        {editingId === expense.expense_id ? (
+                          <select
+                            value={editCategoryId}
+                            onChange={(e) => setEditCategoryId(e.target.value)}
+                            className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm focus:border-gray-500 focus:outline-none"
+                          >
+                            <option value="">Select Expense Category</option>
+                            {categories.map((category) => (
+                              <option
+                                key={category.category_id}
+                                value={category.category_id}
+                              >
+                                {category.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                            {expense.category_name}
+                          </span>
+                        )}
                       </td>
                       <td className="p-3 font-semibold text-gray-800">
-                        ${Number(expense.amount).toFixed(2)}
+                        {editingId === expense.expense_id ? (
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={editAmount}
+                            onChange={(e) => setEditAmount(e.target.value)}
+                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:border-gray-500 focus:outline-none"
+                          />
+                        ) : (
+                          `$${Number(expense.amount).toFixed(2)}`
+                        )}
                       </td>
-                      <td className="p-3 text-right">
-                        <button
-                          onClick={() => handleDelete(expense.expense_id)}
-                          className="text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 text-xs transition"
-                        >
-                          Delete
-                        </button>
+                      <td className="whitespace-nowrap p-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          {editingId === expense.expense_id ? (
+                            <button
+                              onClick={() => updateExpense(expense.expense_id)}
+                              className="rounded px-2 py-1 text-xs font-medium text-green-600 transition hover:bg-green-50 hover:text-green-800"
+                            >
+                              Done
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => startEdit(expense)}
+                              className="rounded px-2 py-1 text-xs font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDelete(expense.expense_id)}
+                            className="rounded px-2 py-1 text-xs font-medium text-red-500 transition hover:bg-red-50 hover:text-red-700"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -223,6 +332,7 @@ function App() {
             </div>
           )}
         </div>
+
         <div className="col-span-4 flex flex-col gap-4">
           <div className="rounded-lg border border-gray-200 bg-white p-4">
             <h2 className="mb-3 font-medium text-gray-800">Category Summary</h2>
@@ -253,12 +363,12 @@ function App() {
               ))}
             </div>
           </div>
+
           <div className="rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="p-2 font-medium text-gray-800">Quick Add Expense</h2>
-            <form
-              onSubmit={handleSubmit}
-              className="grid grid-cols-2 items-end gap-3 rounded-lg border border-gray-200 bg-white p-4"
-            >
+            <h2 className="mb-3 font-medium text-gray-800">
+              Quick Add Expense
+            </h2>
+            <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-gray-600">
                   Name
@@ -333,7 +443,7 @@ function App() {
           </div>
         </div>
       </main>
-    </>
+    </div>
   );
 }
 
